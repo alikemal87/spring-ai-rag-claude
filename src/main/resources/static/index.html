@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RAG demo</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+        h1 { font-size: 1.4rem; }
+        section { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
+        textarea { width: 100%; min-height: 4rem; box-sizing: border-box; font: inherit; }
+        button { margin-top: .5rem; padding: .4rem 1rem; font: inherit; cursor: pointer; }
+        #answer { white-space: pre-wrap; line-height: 1.5; }
+        details { margin-top: .5rem; font-size: .9rem; color: #555; }
+        .muted { color: #777; font-size: .9rem; }
+    </style>
+</head>
+<body>
+<h1>RAG demo</h1>
+
+<section>
+    <strong>1. Add a document</strong>
+    <p class="muted">PDF, DOCX, TXT, Markdown, HTML…</p>
+    <input type="file" id="file">
+    <button id="uploadBtn">Upload</button>
+    <div id="uploadStatus" class="muted"></div>
+</section>
+
+<section>
+    <strong>2. Ask a question</strong>
+    <textarea id="question" placeholder="What does the document say about…?"></textarea>
+    <button id="askBtn">Ask</button>
+    <div id="answer"></div>
+    <div id="sources"></div>
+</section>
+
+<script>
+    const $ = id => document.getElementById(id);
+
+    $('uploadBtn').onclick = async () => {
+        const file = $('file').files[0];
+        if (!file) return;
+        $('uploadStatus').textContent = 'Uploading and indexing…';
+        const body = new FormData();
+        body.append('file', file);
+        const res = await fetch('/api/documents', { method: 'POST', body });
+        const data = await res.json();
+        $('uploadStatus').textContent = res.ok
+            ? `Indexed ${data.file} (${data.chunks} chunks)`
+            : `Error: ${data.error || res.status}`;
+    };
+
+    $('askBtn').onclick = async () => {
+        const question = $('question').value.trim();
+        if (!question) return;
+        $('answer').textContent = 'Thinking…';
+        $('sources').innerHTML = '';
+        const res = await fetch('/api/ask', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ question, topK: 5 })
+        });
+        if (!res.ok) { $('answer').textContent = `Error: ${res.status}`; return; }
+        const data = await res.json();
+        $('answer').textContent = data.answer;
+        for (const s of data.sources) {
+            const d = document.createElement('details');
+            const summary = document.createElement('summary');
+            summary.textContent = `[${s.index}] ${s.source}`;
+            const p = document.createElement('p');
+            p.textContent = s.text;
+            d.append(summary, p);
+            $('sources').append(d);
+        }
+    };
+</script>
+</body>
+</html>

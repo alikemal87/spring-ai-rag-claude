@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: rag-demo
+
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+
+  datasource:
+    url: jdbc:postgresql://localhost:5433/rag
+    username: rag
+    password: rag
+
+  ai:
+    # Ollama is used only for embeddings; Claude writes the answers.
+    model:
+      chat: none
+    ollama:
+      base-url: http://localhost:11434
+      init:
+        pull-model-strategy: when_missing   # downloads the embedding model on first start
+      embedding:
+        options:
+          model: nomic-embed-text            # 768-dimensional embeddings
+
+    vectorstore:
+      pgvector:
+        initialize-schema: true              # creates the vector_store table on startup
+        dimensions: 768                      # must match the embedding model
+        index-type: HNSW
+        distance-type: COSINE_DISTANCE
+
+rag:
+  claude:
+    model: claude-opus-5-5
+    max-tokens: 16000
+    effort: medium
