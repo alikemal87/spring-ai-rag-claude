@@ -2,6 +2,10 @@ spring:
   application:
     name: rag-demo
 
+  threads:
+    virtual:
+      enabled: true          # background ingestion and streaming run on virtual threads
+
   servlet:
     multipart:
       max-file-size: 50MB
@@ -26,13 +30,33 @@ spring:
 
     vectorstore:
       pgvector:
-        initialize-schema: true              # creates the vector_store table on startup
+        initialize-schema: false             # Flyway owns the schema (src/main/resources/db/migration)
         dimensions: 768                      # must match the embedding model
         index-type: HNSW
         distance-type: COSINE_DISTANCE
+
+  flyway:
+    # Databases created by an earlier version of this app (Spring AI initialize-schema) already
+    # have the vector_store table: baseline them at V1 and only apply the newer migrations.
+    baseline-on-migrate: true
 
 rag:
   claude:
     model: claude-opus-5-5
     max-tokens: 16000
     effort: medium
+
+  retrieval:
+    mode: hybrid            # hybrid = vector + keyword search merged with RRF; vector = vector only
+    candidates: 20          # results taken from each search before merging
+    rrf-k: 60               # Reciprocal Rank Fusion constant; 60 is the usual default
+    rerank:
+      enabled: true        # true = a cheap Claude model reorders the merged candidates (extra API call)
+      model: claude-haiku-5-5
+
+  conversation:
+    max-history-messages: 10      # earlier messages sent to Claude for follow-up questions
+    rewrite-model: claude-haiku-5-5  # rewrites follow-ups into standalone search queries
+
+  ingestion:
+    chunk-size: 800               # tokens per chunk
